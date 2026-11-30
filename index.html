@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizQuake | Adaptive Arena</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --primary: #6366f1;
+      --primary-glow: rgba(99, 102, 241, 0.35);
+      --accent: #22d3ee;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #1e1b4b, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Navbar */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .logo {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--accent), var(--primary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .user-pill {
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--card);
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 820px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Buttons & Inputs */
+    input, select {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      margin-top: 0.4rem;
+      margin-bottom: 1.1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus { border-color: var(--primary); }
+
+    .btn {
+      background: linear-gradient(135deg, var(--primary), #4f46e5);
+      color: white;
+      border: none;
+      padding: 0.85rem 1.5rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+
+    .btn-outline:hover { background: var(--card-hover); }
+
+    /* Badges */
+    .badge {
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .diff-Easy { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .diff-Medium { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .diff-Hard { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    /* Quiz Top Bar */
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--primary));
+      transition: width 0.35s ease;
+    }
+
+    /* Gesture Swipe Card */
+    .gesture-zone {
+      touch-action: pan-y;
+      user-select: none;
+      transition: transform 0.2s ease;
+    }
+
+    .gesture-hint {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 1rem;
+    }
+
+    /* Options */
+    .options-grid {
+      display: grid;
+      gap: 0.85rem;
+      margin-top: 1.5rem;
+    }
+
+    .option-btn {
+      text-align: left;
+      padding: 1rem 1.2rem;
+      border-radius: 14px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      transition: all 0.2s;
+    }
+
+    .option-btn:hover {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.12);
+    }
+
+    .option-btn.selected {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.15);
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
+    }
+
+    .key-tag {
+      background: var(--card);
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* Dashboard & Radar */
+    .report-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin: 1.5rem 0;
+    }
+
+    @media (max-width: 700px) {
+      .report-grid { grid-template-columns: 1fr; }
+    }
+
+    .stat-box {
+      background: #0f172a;
+      padding: 1.25rem;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 320px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .review-item {
+      background: #0f172a;
+      padding: 1rem;
+      border-radius: 12px;
+      margin-bottom: 0.75rem;
+      border-left: 4px solid var(--muted);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .review-item:hover { background: #162036; }
+    .review-item.correct { border-left-color: var(--success); }
+    .review-item.wrong { border-left-color: var(--danger); }
+
+    /* Toast Popup */
+    .toast-container {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      z-index: 100;
+    }
+
+    .toast {
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 0.85rem 1.2rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      animation: slideIn 0.3s ease;
+      font-size: 0.92rem;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Modal Popup */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+      z-index: 90;
+    }
+
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 500px;
+      width: 100%;
+      padding: 1.75rem;
+      animation: popScale 0.22s ease;
+    }
+
+    @keyframes popScale {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">⚡ QuizQuake</div>
+    <div class="user-pill" id="userPill">
+      <span id="navUserName">Student</span>
+      <button class="btn btn-outline" style="padding: 0.25rem 0.65rem; font-size: 0.8rem;" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. LOGIN VIEW -->
+    <section class="container" id="loginView">
+      <h1 style="font-size: 1.8rem; margin-bottom: 0.4rem;">Welcome to BrainStorm Arena</h1>
+      <p style="color: var(--muted); margin-bottom: 1.5rem;">Adaptive CS Diagnostic Engine — adjusts difficulty in real time.</p>
+
+      <label>Full Name</label>
+      <input type="text" id="loginName" placeholder="e.g., Deekshith Kumar" />
+
+      <label>College Roll Number</label>
+      <input type="text" id="loginRoll" placeholder="e.g., 26MVADSR0093" />
+
+      <label>Quiz Mode</label>
+      <select id="quizMode">
+        <option value="standard">Full Diagnostic (8 Questions • Balanced CS Topics)</option>
+        <option value="quick">Rapid Sprint (4 Questions • Quick Demo)</option>
+      </select>
+
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem;">
+        <button class="btn" style="flex: 1;" onclick="handleLogin()">Start Adaptive Session →</button>
+        <button class="btn btn-outline" onclick="openModal('How Adaptive Mode Works', '• Starts at Medium difficulty.<br>• 2 consecutive correct answers level you up to Hard (+1.5x streak bonus).<br>• 1 wrong answer steps difficulty down to prevent frustration.<br>• Swipe left/right on mobile or press keys 1–4 & Enter!')">ℹ️ Guide</button>
+      </div>
+    </section>
+
+    <!-- 2. QUIZ ARENA VIEW -->
+    <section class="container hidden" id="quizView">
+      <div class="quiz-meta">
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <span class="badge" style="background: rgba(99,102,241,0.2); color: #a5b4fc;" id="topicBadge">OS</span>
+          <span class="badge diff-Medium" id="diffBadge">Medium</span>
+          <span class="badge" style="background: rgba(34,211,238,0.15); color: var(--accent);" id="streakBadge">🔥 Streak: 0</span>
+        </div>
+        <div style="font-weight: 700; font-size: 1.05rem;" id="timerDisplay">⏱ 03:00</div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-fill" id="progressBar"></div>
+      </div>
+
+      <div class="gesture-zone" id="gestureZone">
+        <div style="color: var(--muted); font-size: 0.85rem; margin-bottom: 0.35rem;" id="qCounter">Question 1 of 8</div>
+        <h2 style="font-size: 1.25rem; line-height: 1.5;" id="questionStem">Loading question...</h2>
+
+        <div class="options-grid" id="optionsContainer"></div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.75rem; gap: 1rem;">
+        <button class="btn btn-outline" onclick="skipQuestion()">Skip (Swipe Left)</button>
+        <button class="btn" onclick="submitAnswer()">Submit Answer (Swipe Right) →</button>
+      </div>
+      <div class="gesture-hint">💡 Tip: Swipe right to submit, swipe left to skip, or use keys 1–4 + Enter</div>
+    </section>
+
+    <!-- 3. DIAGNOSTIC REPORT VIEW -->
+    <section class="container hidden" id="reportView">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.6rem;">Diagnostic Radar & Scorecard</h1>
+          <p style="color: var(--muted);" id="reportSubtitle">Performance breakdown</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn btn-outline" onclick="window.print()">🖨️ Export PDF</button>
+          <button class="btn" onclick="startRemedialDrill()">🎯 Fix Weakest Topic</button>
+        </div>
+      </div>
+
+      <div class="report-grid">
+        <div class="stat-box" style="display: flex; flex-direction: column; justify-content: center; align-items: center;">
+          <h3 style="margin-bottom: 0.75rem; font-size: 1rem; color: var(--accent);">Topic Mastery Radar</h3>
+          <canvas id="radarCanvas" width="320" height="320"></canvas>
+        </div>
+
+        <div class="stat-box" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <h3 style="margin-bottom: 0.75rem; font-size: 1rem; color: var(--accent);">Session Metrics</h3>
+            <p style="margin-bottom: 0.5rem;">🏆 <strong>Adaptive Score:</strong> <span id="finalScore">0</span> pts</p>
+            <p style="margin-bottom: 0.5rem;">📊 <strong>Cohort Percentile:</strong> <span id="percentileVal">84th</span> percentile</p>
+            <p style="margin-bottom: 0.5rem;">⚠️ <strong>Critical Weak Topic:</strong> <span id="weakTopicVal" style="color: var(--danger); font-weight: 700;">None</span></p>
+            <p style="margin-bottom: 0.5rem;">📈 <strong>Past Attempts Logged:</strong> <span id="attemptCount">1</span></p>
+          </div>
+          <button class="btn btn-outline" style="width: 100%; margin-top: 1rem;" onclick="resetToHome()">Take Another Quiz</button>
+        </div>
+      </div>
+
+      <h3 style="margin: 1.25rem 0 0.75rem;">Solution Review Breakdown (Click any card for rationale)</h3>
+      <div id="reviewList"></div>
+    </section>
+  </main>
+
+  <!-- Toast Notification Area -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Reusable Modal Popup -->
+  <div class="modal-backdrop hidden" id="modalBackdrop" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <h2 id="modalTitle" style="margin-bottom: 0.75rem; color: var(--accent);">Title</h2>
+      <div id="modalBody" style="color: var(--text); line-height: 1.6; font-size: 0.96rem;">Body</div>
+      <div style="text-align: right; margin-top: 1.5rem;">
+        <button class="btn" onclick="forceCloseModal()">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- 1. TOPIC-TAGGED QUESTION BANK ---
+    const QUESTION_BANK = [
+      // Operating Systems
+      { id: 1, topic: "OS", subtopic: "Scheduling", diff: "Easy", q: "Which CPU scheduling algorithm can suffer from the Convoy Effect?", opts: ["Round Robin", "First-Come, First-Served (FCFS)", "Shortest Remaining Time", "Multilevel Feedback Queue"], ans: 1, exp: "In FCFS, short processes get stuck waiting behind one long CPU-bound process, reducing CPU and device utilization." },
+      { id: 2, topic: "OS", subtopic: "Memory Management", diff: "Medium", q: "What causes Thrashing in a virtual memory system?", opts: ["Excessive page faults leaving little time for execution", "Too many free frames in RAM", "A deadlock in I/O buffers", "Fragmentation inside registers"], ans: 0, exp: "Thrashing occurs when a process spends more time swapping pages in and out than executing actual instructions." },
+      { id: 3, topic: "OS", subtopic: "Deadlock Avoidance", diff: "Hard", q: "In Banker's Algorithm, a system is in a 'Safe State' if:", opts: ["No process currently holds more than one resource", "There exists at least one sequence allowing all processes to finish", "All resources are preemptible", "The wait-for graph contains a cycle"], ans: 1, exp: "A safe state guarantees a safe execution sequence where each process can obtain its maximum needed resources and terminate." },
+
+      // Data Structures
+      { id: 4, topic: "Data Structures", subtopic: "Stacks & Queues", diff: "Easy", q: "Which data structure is primarily used to implement recursion?", opts: ["Queue", "Hash Table", "Stack", "Max Heap"], ans: 2, exp: "The call stack stores return addresses, parameters, and local variables in LIFO order for nested function calls." },
+      { id: 5, topic: "Data Structures", subtopic: "Trees", diff: "Medium", q: "What is the worst-case height of an AVL tree with N nodes?", opts: ["O(N)", "O(log N)", "O(N log N)", "O(1)"], ans: 1, exp: "AVL trees maintain strict height balancing (balance factor -1, 0, +1), guaranteeing O(log N) height." },
+      { id: 6, topic: "Data Structures", subtopic: "Graphs", diff: "Hard", q: "Which data structure optimizes Prim's Minimum Spanning Tree algorithm to O(E + V log V)?", opts: ["Binary Search Tree", "Fibonacci Heap", "Circular Queue", "Adjacency Matrix"], ans: 1, exp: "A Fibonacci heap supports decrease-key operations in O(1) amortized time, yielding O(E + V log V) complexity." },
+
+      // Algorithms
+      { id: 7, topic: "Algorithms", subtopic: "Sorting", diff: "Easy", q: "Which sorting algorithm has the best worst-case time complexity among the following?", opts: ["Quick Sort", "Bubble Sort", "Merge Sort", "Insertion Sort"], ans: 2, exp: "Merge Sort guarantees O(N log N) in best, average, and worst cases, unlike Quick Sort's O(N²) worst case." },
+      { id: 8, topic: "Algorithms", subtopic: "Dynamic Programming", diff: "Medium", q: "Which two properties are required for a problem to be solved via Dynamic Programming?", opts: ["Greedy choice & sorting", "Overlapping subproblems & optimal substructure", "Divide & conquer without memoization", "Bipartite graph & cycles"], ans: 1, exp: "DP caches solutions to overlapping subproblems and combines optimal sub-solutions via optimal substructure." },
+      { id: 9, topic: "Algorithms", subtopic: "Graph Shortest Path", diff: "Hard", q: "Why does Dijkstra's algorithm fail on graphs with negative-weight edges?", opts: ["It enters an infinite loop immediately", "Once a node is marked visited, it assumes no shorter path can exist", "Priority queues cannot store negative numbers", "It requires a DAG"], ans: 1, exp: "Dijkstra greedily locks in the shortest distance upon popping a vertex, ignoring later negative edges that could reduce the path cost." },
+
+      // Networks
+      { id: 10, topic: "Networks", subtopic: "OSI Model", diff: "Easy", q: "Which layer of the OSI model is responsible for logical addressing (IP) and routing?", opts: ["Data Link Layer", "Transport Layer", "Network Layer", "Session Layer"], ans: 2, exp: "Layer 3 (Network Layer) handles IP addressing and packet routing across different networks." },
+      { id: 11, topic: "Networks", subtopic: "Transport Layer", diff: "Medium", q: "How does TCP handle congestion when a packet timeout occurs?", opts: ["Doubles the congestion window (cwnd)", "Resets cwnd to 1 MSS and enters Slow Start", "Switches automatically to UDP", "Ignores the packet loss"], ans: 1, exp: "A timeout signals severe congestion, causing TCP to set ssthresh = cwnd/2 and reset cwnd to 1 MSS." },
+      { id: 12, topic: "Networks", subtopic: "Routing Protocols", diff: "Hard", q: "The 'Count-to-Infinity' problem is a classic limitation of which routing approach?", opts: ["Link-State Routing (OSPF)", "Distance-Vector Routing (RIP)", "BGP Path-Vector Routing", "ARP Broadcasting"], ans: 1, exp: "Distance-vector routers only share routing tables with immediate neighbors, causing slow convergence and routing loops when a link fails." }
+    ];
+
+    const TOPICS = ["OS", "Data Structures", "Algorithms", "Networks"];
+
+    // --- 2. APPLICATION STATE ---
+    let state = {
+      user: null,
+      mode: "standard",
+      totalQuestions: 8,
+      currentDiff: "Medium",
+      consecutiveCorrect: 0,
+      streak: 0,
+      score: 0,
+      topicIndex: 0,
+      askedIds: [],
+      history: [],
+      selectedOption: null,
+      timeLeft: 180,
+      questionStartTime: 0,
+      remedialTopic: null
+    };
+
+    let timerInterval = null;
+
+    // Restore active session on page refresh
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedSession = sessionStorage.getItem("quizquake_active");
+      if (savedSession) {
+        state = JSON.parse(savedSession);
+        if (state.user && state.history.length < state.totalQuestions) {
+          showUserHeader();
+          switchView("quizView");
+          renderCurrentQuestion(true);
+          startTimer();
+          showToast("🔄 Session restored after page refresh!");
+        }
+      }
+    });
+
+    // --- 3. AUTHENTICATION & NAVIGATION ---
+    function handleLogin() {
+      const name = document.getElementById("loginName").value.trim() || "Deekshith Kumar";
+      const roll = document.getElementById("loginRoll").value.trim() || "26MVADSR0093";
+      const mode = document.getElementById("quizMode").value;
+
+      state = {
+        user: { name, roll },
+        mode,
+        totalQuestions: mode === "quick" ? 4 : 8,
+        currentDiff: "Medium",
+        consecutiveCorrect: 0,
+        streak: 0,
+        score: 0,
+        topicIndex: 0,
+        askedIds: [],
+        history: [],
+        selectedOption: null,
+        timeLeft: mode === "quick" ? 120 : 240,
+        questionStartTime: Date.now(),
+        remedialTopic: null,
+        currentQ: null
+      };
+
+      showUserHeader();
+      switchView("quizView");
+      loadNextQuestion();
+      startTimer();
+      showToast(`Welcome, ${name}! Starting at Medium tier.`);
+    }
+
+    function showUserHeader() {
+      const pill = document.getElementById("userPill");
+      pill.style.display = "flex";
+      document.getElementById("navUserName").textContent = `${state.user.name} (${state.user.roll})`;
+    }
+
+    function logout() {
+      clearInterval(timerInterval);
+      sessionStorage.removeItem("quizquake_active");
+      document.getElementById("userPill").style.display = "none";
+      switchView("loginView");
+    }
+
+    function resetToHome() {
+      clearInterval(timerInterval);
+      sessionStorage.removeItem("quizquake_active");
+      switchView("loginView");
+    }
+
+    function switchView(viewId) {
+      ["loginView", "quizView", "reportView"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    // --- 4. ADAPTIVE ENGINE & ROUND-ROBIN SELECTOR ---
+    function pickAdaptiveQuestion() {
+      const targetTopic = state.remedialTopic || TOPICS[state.topicIndex % TOPICS.length];
+      state.topicIndex++;
+
+      // Filter unasked questions matching topic + current difficulty
+      let pool = QUESTION_BANK.filter(q => q.topic === targetTopic && q.diff === state.currentDiff && !state.askedIds.includes(q.id));
+
+      // Fallback 1: Same topic, any unasked difficulty
+      if (pool.length === 0) {
+        pool = QUESTION_BANK.filter(q => q.topic === targetTopic && !state.askedIds.includes(q.id));
+      }
+      // Fallback 2: Any unasked question
+      if (pool.length === 0) {
+        pool = QUESTION_BANK.filter(q => !state.askedIds.includes(q.id));
+      }
+      // Fallback 3: Recycle pool if exhausted
+      if (pool.length === 0) {
+        pool = QUESTION_BANK;
+      }
+
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      state.askedIds.push(chosen.id);
+      return chosen;
+    }
+
+    function loadNextQuestion() {
+      if (state.history.length >= state.totalQuestions) {
+        finishQuiz();
+        return;
+      }
+
+      state.currentQ = pickAdaptiveQuestion();
+      state.selectedOption = null;
+      state.questionStartTime = Date.now();
+      saveSession();
+      renderCurrentQuestion(false);
+    }
+
+    function renderCurrentQuestion(isRestore) {
+      const q = state.currentQ;
+      const num = state.history.length + 1;
+
+      document.getElementById("qCounter").textContent = `Question ${num} of ${state.totalQuestions}`;
+      document.getElementById("topicBadge").textContent = `${q.topic} • ${q.subtopic}`;
+
+      const diffBadge = document.getElementById("diffBadge");
+      diffBadge.textContent = q.diff;
+      diffBadge.className = `badge diff-${q.diff}`;
+
+      document.getElementById("streakBadge").textContent = `🔥 Streak: ${state.streak}`;
+      document.getElementById("progressBar").style.width = `${((num - 1) / state.totalQuestions) * 100}%`;
+      document.getElementById("questionStem").textContent = q.q;
+
+      const container = document.getElementById("optionsContainer");
+      container.innerHTML = "";
+
+      q.opts.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn" + (state.selectedOption === idx ? " selected" : "");
+        btn.innerHTML = `<span class="key-tag">${idx + 1}</span> <span>${optText}</span>`;
+        btn.onclick = () => selectOption(idx);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectOption(idx) {
+      state.selectedOption = idx;
+      document.querySelectorAll(".option-btn").forEach((b, i) => {
+        b.classList.toggle("selected", i === idx);
+      });
+      saveSession();
+    }
+
+    function submitAnswer() {
+      if (state.selectedOption === null) {
+        showToast("⚠️ Select an option first (or swipe left to skip)!");
+        return;
+      }
+      evaluateResponse(state.selectedOption);
+    }
+
+    function skipQuestion() {
+      showToast("⏭️ Question skipped — difficulty stepped down.");
+      evaluateResponse(-1);
+    }
+
+    function evaluateResponse(chosenIdx) {
+      const q = state.currentQ;
+      const isCorrect = chosenIdx === q.ans;
+      const timeSpent = Math.max(1, Math.round((Date.now() - state.questionStartTime) / 1000));
+
+      // Points & Streak Multiplier
+      const basePts = q.diff === "Hard" ? 30 : q.diff === "Medium" ? 20 : 10;
+      if (isCorrect) {
+        state.streak++;
+        state.consecutiveCorrect++;
+        const bonus = (q.diff === "Hard" && state.streak >= 2) ? 1.5 : 1;
+        state.score += Math.round(basePts * bonus);
+
+        // Ascend difficulty only after 2 consecutive correct answers
+        if (state.consecutiveCorrect >= 2) {
+          if (state.currentDiff === "Easy") {
+            state.currentDiff = "Medium";
+            showToast("📈 Level Up! Difficulty shifted to Medium.");
+          } else if (state.currentDiff === "Medium") {
+            state.currentDiff = "Hard";
+            showToast("🔥 Streak! Difficulty shifted to HARD (1.5x Multiplier Active)!");
+          }
+          state.consecutiveCorrect = 0;
+        }
+      } else {
+        state.streak = 0;
+        state.consecutiveCorrect = 0;
+        // Descend immediately on incorrect answer to prevent oscillation
+        if (state.currentDiff === "Hard") {
+          state.currentDiff = "Medium";
+          showToast("📉 Missed Hard question — stepping down to Medium.");
+        } else if (state.currentDiff === "Medium") {
+          state.currentDiff = "Easy";
+          showToast("📉 Stepping down to Easy to rebuild fundamentals.");
+        }
+      }
+
+      state.history.push({
+        question: q,
+        chosenIdx,
+        isCorrect,
+        timeSpent
+      });
+
+      loadNextQuestion();
+    }
+
+    // --- 5. TIMER & PERSISTENCE ---
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        state.timeLeft--;
+        const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, "0");
+        const secs = String(state.timeLeft % 60).padStart(2, "0");
+        document.getElementById("timerDisplay").textContent = `⏱ ${mins}:${secs}`;
+        saveSession();
+
+        if (state.timeLeft <= 0) {
+          clearInterval(timerInterval);
+          showToast("⏰ Time expired! Auto-submitting assessment...");
+          finishQuiz();
+        }
+      }, 1000);
+    }
+
+    function saveSession() {
+      sessionStorage.setItem("quizquake_active", JSON.stringify(state));
+    }
+
+    // --- 6. DIAGNOSTIC REPORT & RADAR CHART ---
+    function finishQuiz() {
+      clearInterval(timerInterval);
+      sessionStorage.removeItem("quizquake_active");
+      switchView("reportView");
+
+      // Compute topic mastery percentages
+      const mastery = {};
+      TOPICS.forEach(t => {
+        const items = state.history.filter(h => h.question.topic === t);
+        if (items.length === 0) {
+          mastery[t] = 50; // Neutral baseline if untested in short sprint
+        } else {
+          const right = items.filter(h => h.isCorrect).length;
+          mastery[t] = Math.round((right / items.length) * 100);
+        }
+      });
+
+      // Identify weakest topic
+      let weakest = TOPICS[0];
+      TOPICS.forEach(t => {
+        if (mastery[t] < mastery[weakest]) weakest = t;
+      });
+      state.remedialTopic = weakest;
+
+      // Save attempt history in localStorage
+      const logs = JSON.parse(localStorage.getItem("quizquake_logs") || "[]");
+      logs.push({ date: new Date().toLocaleDateString(), score: state.score, weakest });
+      localStorage.setItem("quizquake_logs", JSON.stringify(logs));
+
+      // Populate UI
+      document.getElementById("reportSubtitle").textContent = `${state.user.name} (${state.user.roll}) • Completed ${state.history.length} adaptive items`;
+      document.getElementById("finalScore").textContent = state.score;
+      const simPercentile = Math.min(99, Math.max(35, 45 + Math.round(state.score / 3)));
+      document.getElementById("percentileVal").textContent = `${simPercentile}th`;
+      document.getElementById("weakTopicVal").textContent = `${weakest} (${mastery[weakest]}%)`;
+      document.getElementById("attemptCount").textContent = logs.length;
+
+      drawRadarChart(mastery);
+      renderSolutionReview();
+    }
+
+    function drawRadarChart(mastery) {
+      const canvas = document.getElementById("radarCanvas");
+      const ctx = canvas.getContext("2d");
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = 105;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Concentric web rings
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1;
+      for (let r = 0.25; r <= 1; r += 0.25) {
+        ctx.beginPath();
+        TOPICS.forEach((_, i) => {
+          const angle = (Math.PI * 2 * i) / TOPICS.length - Math.PI / 2;
+          const x = cx + Math.cos(angle) * radius * r;
+          const y = cy + Math.sin(angle) * radius * r;
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Axis lines & labels
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      TOPICS.forEach((topic, i) => {
+        const angle = (Math.PI * 2 * i) / TOPICS.length - Math.PI / 2;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+
+        const lx = cx + Math.cos(angle) * (radius + 26);
+        const ly = cy + Math.sin(angle) * (radius + 18);
+        ctx.fillText(`${topic} (${mastery[topic]}%)`, lx, ly);
+      });
+
+      // Data polygon
+      ctx.beginPath();
+      TOPICS.forEach((topic, i) => {
+        const val = Math.max(0.15, mastery[topic] / 100);
+        const angle = (Math.PI * 2 * i) / TOPICS.length - Math.PI / 2;
+        const x = cx + Math.cos(angle) * radius * val;
+        const y = cy + Math.sin(angle) * radius * val;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = "rgba(34, 211, 238, 0.28)";
+      ctx.fill();
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    function renderSolutionReview() {
+      const list = document.getElementById("reviewList");
+      list.innerHTML = "";
+      state.history.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = `review-item ${item.isCorrect ? "correct" : "wrong"}`;
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:var(--muted); margin-bottom:0.3rem;">
+            <span>Q${idx + 1} • ${item.question.topic} (${item.question.diff})</span>
+            <span>${item.isCorrect ? "✅ Correct" : "❌ Incorrect"} • ${item.timeSpent}s</span>
+          </div>
+          <div style="font-weight:600;">${item.question.q}</div>
+        `;
+        div.onclick = () => {
+          const yourAns = item.chosenIdx >= 0 ? item.question.opts[item.chosenIdx] : "Skipped";
+          const rightAns = item.question.opts[item.question.ans];
+          openModal(
+            `Question ${idx + 1} Rationale`,
+            `<p><strong>Your Answer:</strong> ${yourAns}</p>
+             <p style="color:var(--success); margin: 0.4rem 0;"><strong>Correct Answer:</strong> ${rightAns}</p>
+             <p style="margin-top:0.75rem; color:var(--muted);">${item.question.exp}</p>`
+          );
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function startRemedialDrill() {
+      const target = state.remedialTopic || "OS";
+      state.totalQuestions = 3;
+      state.currentDiff = "Easy";
+      state.consecutiveCorrect = 0;
+      state.streak = 0;
+      state.score = 0;
+      state.askedIds = [];
+      state.history = [];
+      state.timeLeft = 120;
+      state.remedialTopic = target;
+
+      switchView("quizView");
+      loadNextQuestion();
+      startTimer();
+      showToast(`🎯 Remedial Drill launched for ${target}!`);
+    }
+
+    // --- 7. GESTURES, KEYBOARD SHORTCUTS & POPUPS ---
+    let touchStartX = 0;
+    const gestureZone = document.getElementById("gestureZone");
+
+    gestureZone.addEventListener("touchstart", e => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    gestureZone.addEventListener("touchend", e => {
+      const deltaX = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(deltaX) > 65) {
+        gestureZone.style.transform = `translateX(${deltaX > 0 ? 25 : -25}px)`;
+        setTimeout(() => { gestureZone.style.transform = "translateX(0)"; }, 180);
+        deltaX > 0 ? submitAnswer() : skipQuestion();
+      }
+    }, { passive: true });
+
+    document.addEventListener("keydown", e => {
+      if (document.getElementById("quizView").classList.contains("hidden")) return;
+      if (["1", "2", "3", "4"].includes(e.key)) {
+        selectOption(Number(e.key) - 1);
+      } else if (e.key === "Enter") {
+        submitAnswer();
+      }
+    });
+
+    function showToast(msg) {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = msg;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3400);
+    }
+
+    function openModal(title, htmlBody) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = htmlBody;
+      document.getElementById("modalBackdrop").classList.remove("hidden");
+    }
+
+    function closeModal(e) {
+      if (e.target.id === "modalBackdrop") forceCloseModal();
+    }
+
+    function forceCloseModal() {
+      document.getElementById("modalBackdrop").classList.add("hidden");
+    }
+  </script>
+</body>
+</html>
